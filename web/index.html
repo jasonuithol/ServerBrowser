@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DayZ Server Browser</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        body {
+            background: linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%);
+            font-family: 'Arial', sans-serif;
+        }
+        .server-row:hover {
+            background-color: rgba(59, 130, 246, 0.1);
+            transition: all 0.2s ease;
+        }
+        .ping-good { color: #10b981; }
+        .ping-medium { color: #f59e0b; }
+        .ping-bad { color: #ef4444; }
+        .battleye-icon {
+            width: 16px;
+            height: 16px;
+        }
+        .server-name {
+            max-width: 300px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .status-indicator {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        .status-connected { background-color: #10b981; }
+        .status-disconnected { background-color: #ef4444; }
+        .status-connecting { background-color: #f59e0b; }
+    </style>
+</head>
+<body class="min-h-screen text-white">
+    <div class="container mx-auto px-4 py-6">
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-blue-400 mb-2">DAYZ SERVER BROWSER</h1>
+            <p class="text-gray-400">Choose your survival server</p>
+            <div class="mt-2 text-sm">
+                <span class="status-indicator" id="wsStatusIndicator"></span>
+                <span id="wsStatus">Connecting...</span>
+            </div>
+        </div>
+
+        <!-- Stats Bar -->
+        <div class="bg-gray-800 rounded-lg p-4 mb-6 border border-gray-600">
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+                <div>
+                    <div class="text-2xl font-bold text-blue-400" id="totalServers">0</div>
+                    <div class="text-sm text-gray-400">Total Servers</div>
+                </div>
+                <div>
+                    <div class="text-2xl font-bold text-green-400" id="totalPlayers">0</div>
+                    <div class="text-sm text-gray-400">Players Online</div>
+                </div>
+                <div>
+                    <div class="text-2xl font-bold text-purple-400" id="totalSlots">0</div>
+                    <div class="text-sm text-gray-400">Total Slots</div>
+                </div>
+                <div>
+                    <div class="text-2xl font-bold text-yellow-400" id="totalMaps">0</div>
+                    <div class="text-sm text-gray-400">Maps</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Filters and Controls -->
+        <div class="bg-gray-800 rounded-lg p-6 mb-6 border border-gray-600">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+                <div>
+                    <label class="block text-sm font-medium mb-2">Server Name</label>
+                    <input type="text" id="searchFilter" placeholder="Search servers..." 
+                           class="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded focus:outline-none focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2">Map</label>
+                    <select id="mapFilter" class="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded focus:outline-none focus:border-blue-500">
+                        <option value="">All Maps</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2">Max Ping</label>
+                    <select id="pingFilter" class="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded focus:outline-none focus:border-blue-500">
+                        <option value="999">Any</option>
+                        <option value="50">50ms</option>
+                        <option value="100">100ms</option>
+                        <option value="150">150ms</option>
+                        <option value="200">200ms</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium mb-2">Options</label>
+                    <div class="flex gap-2">
+                        <label class="flex items-center text-sm">
+                            <input type="checkbox" id="showFullFilter" checked class="mr-1">
+                            Full
+                        </label>
+                        <label class="flex items-center text-sm">
+                            <input type="checkbox" id="showEmptyFilter" checked class="mr-1">
+                            Empty
+                        </label>
+                    </div>
+                </div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <button id="refreshBtn" class="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded font-medium transition-colors">
+                    🔄 Refresh
+                </button>
+                <button id="sortBtn" class="bg-green-600 hover:bg-green-700 px-4 py-2 rounded font-medium transition-colors">
+                    ↕️ Sort by Players
+                </button>
+                <button id="resetBtn" class="bg-gray-600 hover:bg-gray-700 px-4 py-2 rounded font-medium transition-colors">
+                    🔄 Reset Filters
+                </button>
+            </div>
+        </div>
+
+        <!-- Server List Header -->
+        <div class="bg-gray-700 rounded-t-lg p-4 border-b border-gray-600">
+            <div class="grid grid-cols-12 gap-4 text-sm font-medium text-gray-300">
+                <div class="col-span-4">Server Name</div>
+                <div class="col-span-2">Map</div>
+                <div class="col-span-1 text-center">Players</div>
+                <div class="col-span-1 text-center">Ping</div>
+                <div class="col-span-1 text-center">Perspective</div>
+                <div class="col-span-1 text-center">BE</div>
+                <div class="col-span-1 text-center">Pass</div>
+                <div class="col-span-1 text-center">Mods</div>
+            </div>
+        </div>
+
+        <!-- Server List -->
+        <div id="serverList" class="bg-gray-800 rounded-b-lg border border-gray-600 border-t-0">
+            <div class="p-8 text-center text-gray-400">Loading servers...</div>
+        </div>
+
+        <!-- Server Count -->
+        <div class="mt-4 text-center text-gray-400">
+            <span id="serverCount">0</span> servers found
+        </div>
+    </div>
+
+    <script>
+        // Configuration
+        const API_URL = 'http://localhost:9001/api';
+        const WS_URL = 'ws://localhost:9001/ws';
+
+        let servers = [];
+        let filteredServers = [];
+        let sortAscending = true;
+        let ws = null;
+        let reconnectTimeout = null;
+
+        // WebSocket connection
+        function connectWebSocket() {
+            const statusIndicator = document.getElementById('wsStatusIndicator');
+            const statusText = document.getElementById('wsStatus');
+            
+            statusIndicator.className = 'status-indicator status-connecting';
+            statusText.textContent = 'Connecting...';
+
+            ws = new WebSocket(WS_URL);
+
+            ws.onopen = () => {
+                console.log('WebSocket connected');
+                statusIndicator.className = 'status-indicator status-connected';
+                statusText.textContent = 'Connected';
+            };
+
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                
+                if (data.type === 'initial') {
+                    servers = data.servers;
+                    applyFilters();
+                    loadMaps();
+                    updateStats();
+                } else if (data.type === 'server_update') {
+                    // Refresh server data
+                    fetchServers();
+                }
+            };
+
+            ws.onerror = (error) => {
+                console.error('WebSocket error:', error);
+            };
+
+            ws.onclose = () => {
+                console.log('WebSocket disconnected');
+                statusIndicator.className = 'status-indicator status-disconnected';
+                statusText.textContent = 'Disconnected - Reconnecting...';
+                
+                // Attempt to reconnect after 3 seconds
+                reconnectTimeout = setTimeout(connectWebSocket, 3000);
+            };
+        }
+
+        // Fetch servers from API
+        async function fetchServers() {
+            try {
+                const searchTerm = document.getElementById('searchFilter').value;
+                const map = document.getElementById('mapFilter').value;
+                const maxPing = document.getElementById('pingFilter').value;
+                const showFull = document.getElementById('showFullFilter').checked;
+                const showEmpty = document.getElementById('showEmptyFilter').checked;
+
+                const params = new URLSearchParams({
+                    ...(searchTerm && { search: searchTerm }),
+                    ...(map && { map: map }),
+                    max_ping: maxPing,
+                    show_full: showFull,
+                    show_empty: showEmpty
+                });
+
+                const response = await fetch(`${API_URL}/servers?${params}`);
+                servers = await response.json();
+                applyFilters();
+                updateStats();
+            } catch (error) {
+                console.error('Error fetching servers:', error);
+            }
+        }
+
+        // Load available maps
+        async function loadMaps() {
+            try {
+                const response = await fetch(`${API_URL}/maps`);
+                const data = await response.json();
+                const mapFilter = document.getElementById('mapFilter');
+                
+                data.maps.forEach(map => {
+                    const option = document.createElement('option');
+                    option.value = map;
+                    option.textContent = map;
+                    mapFilter.appendChild(option);
+                });
+            } catch (error) {
+                console.error('Error loading maps:', error);
+            }
+        }
+
+        // Update statistics
+        async function updateStats() {
+            try {
+                const response = await fetch(`${API_URL}/stats`);
+                const stats = await response.json();
+                
+                document.getElementById('totalServers').textContent = stats.total_servers;
+                document.getElementById('totalPlayers').textContent = stats.total_players;
+                document.getElementById('totalSlots').textContent = stats.total_slots;
+                document.getElementById('totalMaps').textContent = stats.maps;
+            } catch (error) {
+                console.error('Error updating stats:', error);
+            }
+        }
+
+        function getPingClass(ping) {
+            if (ping <= 80) return 'ping-good';
+            if (ping <= 120) return 'ping-medium';
+            return 'ping-bad';
+        }
+
+        function createServerRow(server) {
+            const modCount = server.mods ? server.mods.length : 0;
+            return `
+                <div class="server-row grid grid-cols-12 gap-4 p-4 border-b border-gray-700 last:border-b-0 cursor-pointer hover:bg-gray-700 transition-colors" 
+                     onclick='joinServer(${JSON.stringify(server).replace(/'/g, "&apos;")})'>
+                    <div class="col-span-4">
+                        <div class="server-name text-white font-medium">${server.name}</div>
+                        <div class="text-xs text-gray-400">${server.ip}:${server.port}</div>
+                    </div>
+                    <div class="col-span-2 text-gray-300 text-sm">${server.map}</div>
+                    <div class="col-span-1 text-center">
+                        <span class="${server.players === server.max_players ? 'text-red-400' : 'text-green-400'} font-medium">${server.players}</span>
+                        <span class="text-gray-400">/</span>
+                        <span class="text-gray-300">${server.max_players}</span>
+                    </div>
+                    <div class="col-span-1 text-center">
+                        <span class="${getPingClass(server.ping)} font-medium">${server.ping}</span>
+                    </div>
+                    <div class="col-span-1 text-center text-gray-300 text-sm">${server.perspective}</div>
+                    <div class="col-span-1 text-center">
+                        ${server.battleye ? 
+                            '<span class="text-green-400 text-xs font-bold">✓</span>' : 
+                            '<span class="text-red-400 text-xs">✗</span>'
+                        }
+                    </div>
+                    <div class="col-span-1 text-center">
+                        ${server.password_protected ? 
+                            '<span class="text-yellow-400 text-xs">🔒</span>' : 
+                            '<span class="text-gray-500 text-xs">○</span>'
+                        }
+                    </div>
+                    <div class="col-span-1 text-center">
+                        <span class="bg-blue-600 text-white text-xs px-2 py-1 rounded">${modCount}</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderServers() {
+            const serverList = document.getElementById('serverList');
+            if (filteredServers.length === 0) {
+                serverList.innerHTML = '<div class="p-8 text-center text-gray-400">No servers found matching your criteria</div>';
+            } else {
+                serverList.innerHTML = filteredServers.map(createServerRow).join('');
+            }
+            document.getElementById('serverCount').textContent = filteredServers.length;
+        }
+
+        function applyFilters() {
+            filteredServers = [...servers];
+            renderServers();
+        }
+
+        function sortByPlayers() {
+            filteredServers.sort((a, b) => {
+                return sortAscending ? b.players - a.players : a.players - b.players;
+            });
+            sortAscending = !sortAscending;
+            renderServers();
+        }
+
+        function resetFilters() {
+            document.getElementById('searchFilter').value = '';
+            document.getElementById('mapFilter').value = '';
+            document.getElementById('pingFilter').value = '999';
+            document.getElementById('showFullFilter').checked = true;
+            document.getElementById('showEmptyFilter').checked = true;
+            fetchServers();
+        }
+
+        function refreshServers() {
+            const refreshBtn = document.getElementById('refreshBtn');
+            refreshBtn.innerHTML = '🔄 Refreshing...';
+            refreshBtn.disabled = true;
+            
+            fetchServers().then(() => {
+                setTimeout(() => {
+                    refreshBtn.innerHTML = '🔄 Refresh';
+                    refreshBtn.disabled = false;
+                }, 500);
+            });
+        }
+
+        function joinServer(server) {
+            const modList = server.mods && server.mods.length > 0 ? 
+                `\nMods: ${server.mods.join(', ')}` : '\nMods: None';
+            
+            alert(`Connecting to: ${server.name}\nMap: ${server.map}\nPlayers: ${server.players}/${server.max_players}\nPing: ${server.ping}ms\nIP: ${server.ip}:${server.port}\nBattleEye: ${server.battleye ? 'Enabled' : 'Disabled'}${modList}\n\n[This is a demo - would connect to actual server in real version]`);
+        }
+
+        // Event listeners
+        document.getElementById('searchFilter').addEventListener('input', () => fetchServers());
+        document.getElementById('mapFilter').addEventListener('change', () => fetchServers());
+        document.getElementById('pingFilter').addEventListener('change', () => fetchServers());
+        document.getElementById('showFullFilter').addEventListener('change', () => fetchServers());
+        document.getElementById('showEmptyFilter').addEventListener('change', () => fetchServers());
+        document.getElementById('sortBtn').addEventListener('click', sortByPlayers);
+        document.getElementById('resetBtn').addEventListener('click', resetFilters);
+        document.getElementById('refreshBtn').addEventListener('click', refreshServers);
+
+        // Initialize
+        connectWebSocket();
+        
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', () => {
+            if (ws) {
+                ws.close();
+            }
+            if (reconnectTimeout) {
+                clearTimeout(reconnectTimeout);
+            }
+        });
+    </script>
+</body>
+</html>
