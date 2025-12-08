@@ -90,23 +90,24 @@ If either command fails, see [Adding to PATH Post-Install](#adding-to-path-post-
 
 ```
 ServerBrowser/
-├── data/                    # Database and data files
-│   ├── dayz_servers.db     # SQLite database (auto-created)
-│   ├── servers_data.csv    # Initial server data
-│   └── schema.sql          # Database schema (for reference)
-├── logs/                    # nginx logs (auto-created)
-├── temp/                    # nginx temp files (auto-created)
-├── nginx/                   # nginx configuration
-│   ├── nginx.conf          # Main nginx config
-│   └── mime.types          # MIME types
-├── web/                     # Frontend files
-│   └── index.html          # Main UI
-├── server.py               # FastAPI backend
+├── api/                    # Backend API files
+│   └── server.py           #   FastAPI backend
+├── data/                   # Database and data files
+│   ├── dayz_servers.db     #   SQLite database (auto-created)
+│   ├── servers_data.csv    #   Initial server data
+│   └── schema.sql          #   Database schema (for reference)
+├── logs/                   # nginx logs (auto-created)
+├── temp/                   # nginx temp files (auto-created)
+├── nginx/                  # nginx configuration
+│   ├── nginx.conf          #   Main nginx config
+│   └── mime.types          #   MIME types
+├── web/                    # Frontend files
+│   └── index.html          #   Main UI
 ├── api.cmd                 # Start the API server
 ├── nginx-start.cmd         # Start nginx
 ├── nginx-stop.cmd          # Stop nginx
 ├── requirements.txt        # Python dependencies
-└── README.md              # This file
+└── README.md               # This file
 ```
 
 ## Running the Application
@@ -270,13 +271,24 @@ This project was inspired by the excellent server browser design in **DayZ**, th
 
 *This is a fan project and is not affiliated with or endorsed by Bohemia Interactive.*
 
+### Minimax AI
+
+The frontend UI was generated with assistance from **Minimax AI**, helping to create the modern, responsive server browser interface with Tailwind CSS styling and real-time WebSocket integration.  It took **30 seconds** from a simple prompt !
+
+Learn more about Minimax at [minimax.ai](https://www.minimax.ai)
+
 ### Claude (Anthropic)
 
-Built with the assistance of **Claude** (Anthropic's AI assistant). From initial concept to a fully functional application in approximately **2 hours**, Claude helped with:
+The rest of the stack was built and brought to a running state with the assistance of **Claude** (Anthropic's AI assistant). From initial concept to a fully functional application running on MY COMPUTER in approximately **2 hours**. 
 
-- Architecture design and technology selection
-- Full-stack implementation (FastAPI backend, nginx configuration, frontend UI)
-- SQLite database schema and CSV data extraction
+I started by specifyig the basic concept, and specifying the basic API tech stack (python/fastapi/async) + the prebuilt frontend UI from MinMax.  I also specified that it use an SQL engine of it's choice.
+
+Claude then helped with:
+
+- Auxiliary python library selection
+- API and data layer implementation (FastAPI backend, nginx configuration)
+- Rewriting the front-end to integrate into the API layer
+- SQLite database schema and test data extraction from the example data in the initial demo.
 - Real-time WebSocket integration
 - Windows-specific troubleshooting (PATH issues, nginx configuration, colorama integration)
 - Documentation
