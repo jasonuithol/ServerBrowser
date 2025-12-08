@@ -1,0 +1,28 @@
+# Python
+   __pycache__/
+   *.py[cod]
+   *$py.class
+   *.so
+   .Python
+   
+   # Virtual environments
+   venv/
+   env/
+   ENV/
+   
+   # Database
+   data/*.db
+   data/*.db-journal
+   
+   # Logs
+   logs/*.log
+   
+   # nginx temp
+   temp/*
+   !temp/.gitkeep
+   
+   # IDE
+   .vscode/
+   .idea/
+   *.swp
+   *.swo
